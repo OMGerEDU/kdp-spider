@@ -1,432 +1,442 @@
-from PyQt5.QtGui import *
-from PyQt5.QtCore import *
-from PyQt5.QtWidgets import *
-import sys
-from PyQt5.uic import loadUiType
-import tkinter as tk
-from tkinter import filedialog
-import pickle as pk
-import os.path
-from os import path
 import os
-import glob
-import time
-import random
-import json
-from fake_useragent import UserAgent
-from random import randint
+import pandas as pd
+from PyQt5.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox, QCheckBox
+from PyQt5.uic import loadUiType
 from selenium import webdriver
-from webdriver_manager.chrome import ChromeDriverManager
 from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support.ui import Select
+from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-import webbrowser
-import openpyxl
-import pandas as pd
-from xlwt import Workbook
+import sys
+import time
+import socket
 
+# ─────────────────────────────────────────────
+#  KDP Selectors
+# ─────────────────────────────────────────────
+KDP_NEW_PAPERBACK_URL = "https://kdp.amazon.com/en_US/title-setup/paperback/new/details"
 
-########################## Variables ##########################################
-path_xl = 0
-kdp_login_link1="https://kdp.amazon.com/en_US/title-setup/paperback/new/details?openid.assoc_handle=amzn_dtp&openid.claimed_id=https%3A%2F%2Fwww.amazon.com%2Fap%2Fid%2Famzn1.account.AG7HI6NMSZIPA7QVZPQKJ3I6XJOQ&openid.identity=https%3A%2F%2Fwww.amazon.com%2Fap%2Fid%2Famzn1.account.AG7HI6NMSZIPA7QVZPQKJ3I6XJOQ&openid.mode=id_res&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&openid.op_endpoint=https%3A%2F%2Fwww.amazon.com%2Fap%2Fsignin&openid.response_nonce=2021-01-01T14%3A40%3A13Z5054585209589897938&openid.return_to=https%3A%2F%2Fkdp.amazon.com%2Fen_US%2Ftitle-setup%2Fpaperback%2Fnew%2Fdetails&openid.signed=assoc_handle%2Cclaimed_id%2Cidentity%2Cmode%2Cns%2Cop_endpoint%2Cresponse_nonce%2Creturn_to%2CsiteState%2Cns.pape%2Cpape.auth_policies%2Cpape.auth_time%2Csigned&openid.ns.pape=http%3A%2F%2Fspecs.openid.net%2Fextensions%2Fpape%2F1.0&openid.pape.auth_policies=http%3A%2F%2Fschemas.openid.net%2Fpape%2Fpolicies%2F2007%2F06%2Fnone&openid.pape.auth_time=2021-01-01T14%3A40%3A13Z&openid.sig=VF%2FUmQ8Gn%2BJZlFN2SKJyfiLz4tapfSLlYsIaam4nMw8%3D&serial=&siteState=clientContext%3D146-2350627-9370254%2CsourceUrl%3Dhttps%253A%252F%252Fkdp.amazon.com%252Fen_US%252Ftitle-setup%252Fpaperback%252Fnew%252Fdetails%253Fref_%253Dkdp_kdp_BS_D_cr_ti%2526ref_%253Dkdp_kdp_BS_D_cr_ti%2Csignature%3DM0gmTWdi1NsM4Ej2BzYD6zBKd5oFgj3D"
-kdp_login_link = "https://www.amazon.com/ap/signin?clientContext=130-9897631-2090763&openid.return_to=https%3A%2F%2Fkdp.amazon.com%2Fap-post-redirect&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.assoc_handle=amzn_dtp&openid.mode=checkid_setup&marketPlaceId=ATVPDKIKX0DER&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&pageId=kdp-ap&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&language=en_US&openid.pape.max_auth_age=0&siteState=clientContext%3D140-4224367-4041222%2CsourceUrl%3Dhttps%253A%252F%252Fkdp.amazon.com%252Fen_US%252Fbookshelf%2Csignature%3DxeKDgkLLOYA73oDBjvam2SlRpXoj3D"
-kdp_signin_button = "//input[@id='signInSubmit']"
-kdp_username_input = "//input[@id='ap_email']"
-kdp_pass_input = "//input[@id='ap_password']"
-kdp_login_button = "//input[@id='signInSubmit']"
-kdp_test = "//body/div[@id='a-page']/div[@id='page-container']/div[5]/div[1]/div[2]/div[1]/div[5]/div[2]/div[1]/div[1]/div[1]/a[2]/span[1]/span[1]/input[1]"
-kdp_search="//span[@id='podbookshelftable-search-button-submit-announce']"
-kdp_test_1="//input[@id='data-print-book-title']"
-kdp_subtitle="//input[@id='data-print-book-subtitle']"
-kdp_prefix="//input[@id='data-print-book-primary-author-prefix']"
-kdp_firstname="//input[@id='data-print-book-primary-author-first-name']"
-kdp_Middle_name="//input[@id='data-print-book-primary-author-middle-name']"
-kdp_last_name="//input[@id='data-print-book-primary-author-last-name']"
-kdp_suffix="//input[@id='data-print-book-primary-author-suffix']"
-kdp_Description="//body[@class='cke_editable cke_editable_themed cke_contents_ltr cke_show_borders']"
-kdp_keyword_1="//input[@id='data-print-book-keywords-0']"
-kdp_keyword_2="//input[@id='data-print-book-keywords-2']"
-kdp_keyword_3="//input[@id='data-print-book-keywords-4']"
-kdp_keyword_4="//input[@id='data-print-book-keywords-6']"
-kdp_keyword_5="//input[@id='data-print-book-keywords-5']"
-kdp_keyword_6="//input[@id='data-print-book-keywords-3']"
-kdp_keyword_7="//input[@id='data-print-book-keywords-1']"
-kdp_adult_content="//body/div[@id='a-page']/div[@id='page-container']/div[3]/div[2]/div[2]/form[1]/div[1]/div[13]/div[1]/div[2]/div[1]/div[1]/div[1]/div[1]/div[1]/span[1]/span[1]/span[1]/div[1]/div[1]/div[1]/div[1]/div[1]/label[1]/input[1]"
-kdp_publish_right ="//input[@id='public-domain']"
-kdp_save_category="//span[@id='category-chooser-ok-button']/span/input"
-kdp_save_page1="//button[@id='save-and-continue-announce']"
-######################### Variable for page 2 ####################################
-kdp_isbn="//button[@id='free-print-isbn-btn-announce']"
-kdp_asign_isbn="//button[@id='print-isbn-confirm-button-announce']"
-kdp_succses_isbn="//div[@id='print-isbn-success-alert']/div/i"
-kdp_paperback_cream="//button[@id='a-autoid-0-announce']"
-kdp_paperback_white="//button[@id='a-autoid-1-announce']/span"
-kdp_no_bleed="//button[@id='a-autoid-4-announce']"
-kdp_bleed="//button[@id='a-autoid-5-announce']"
-kdp_paperback_Matte="//button[@id='a-autoid-6-announce']"
-kdp_paperback_Glossy="//button[@id='a-autoid-7-announce']"
-kdp_upload_Button_manuscript="//button[@id='data-print-book-publisher-interior-file-upload-browse-button-announce']"
-kdp_manuscript_succses="//div[@id='data-print-book-publisher-interior-file-upload-success']/div/i"
-kdp_upload_path="id=data-print-book-publisher-interior-file-upload-AjaxInput"
-kdp_upload_cover_choice="//div[@id='data-print-book-publisher-cover-choice-accordion']/div[2]/div/div/a/h5"
-kdp_uploadcover_button="//button[@id='data-print-book-publisher-cover-file-upload-browse-button-announce']"
-kdp_upload_cover_path="//input[@id='data-print-book-publisher-cover-file-upload-AjaxInput']"
-kdp_cover_succses="//div[@id='data-print-book-publisher-cover-file-upload-success']/div/i"
-kdp_cover_barcode="//input[@id='data-print-book-has-publisher-barcode']"
-kdp_lunch_preview="//button[@id='print-preview-noconfirm-announce']"
-kdp_approve_preview="//a[contains(text(),'Approve')]"
-kdp_save_two="//button[@id='save-and-continue-announce']"
-############################# Page 3 #####################
-kdp_price="//input[@name='data[print_book][amazon_channel][us][price_vat_exclusive]']"
-kdp_price_world="//*[@id='print-proofs-copies']/div/i"
-kdp_save_draft="//button[@id='save-announce']"
-############################### variable excel ##############################""
-column_book_title=3
-column_book_subtitle=4
-column_auther=5
-column_description=10
-column_keyword=11
-column_interior_path=1
-column_cover_path=2
-column_price=18
+KDP = {
+    "title":            (By.ID, "data-print-book-title"),
+    "subtitle":         (By.ID, "data-print-book-subtitle"),
+    "first_name":       (By.ID, "data-print-book-primary-author-first-name"),
+    "last_name":        (By.ID, "data-print-book-primary-author-last-name"),
+    "description_frame":(By.XPATH, "//iframe[@class='cke_wysiwyg_frame cke_reset']"),
+    "description_body": (By.XPATH, "//body[@class='cke_editable cke_editable_themed cke_contents_ltr cke_show_borders']"),
+    "publish_right":    (By.ID, "public-domain"),
+    "keyword_0":        (By.ID, "data-print-book-keywords-0"),
+    "keyword_1":        (By.ID, "data-print-book-keywords-1"),
+    "keyword_2":        (By.ID, "data-print-book-keywords-2"),
+    "keyword_3":        (By.ID, "data-print-book-keywords-3"),
+    "keyword_4":        (By.ID, "data-print-book-keywords-4"),
+    "keyword_5":        (By.ID, "data-print-book-keywords-5"),
+    "keyword_6":        (By.ID, "data-print-book-keywords-6"),
+    "choose_categories":(By.XPATH, "//button[contains(text(),'Choose categories')]"),
+    "category_search":   (By.XPATH, "//input[@placeholder='Search categories']"),
+    "category_save":     (By.XPATH, "//button[contains(text(),'Save categories')]"),
+    "adult_no":         (By.XPATH, "//input[@name='data[print_book][is_adult_content]-radio']"),
+    "adult_yes":        (By.XPATH, "(//input[@name='data[print_book][is_adult_content]-radio'])[2]"),
+    "save_page1":       (By.ID, "save-and-continue-announce"),
+    "lcb_checkbox":     (By.XPATH, "//*[@id='data-view-is-lcb']"),
+    "paper_cream":      (By.ID, "a-autoid-0-announce"),
+    "paper_white":      (By.ID, "a-autoid-1-announce"),
+    "no_bleed":         (By.ID, "a-autoid-4-announce"),
+    "bleed":            (By.ID, "a-autoid-5-announce"),
+    "cover_matte":      (By.ID, "a-autoid-6-announce"),
+    "cover_glossy":     (By.ID, "a-autoid-7-announce"),
+    "interior_upload":  (By.ID, "data-print-book-publisher-interior-file-upload-AjaxInput"),
+    "interior_success": (By.XPATH, "//div[@id='data-print-book-publisher-interior-file-upload-success']/div/i"),
+    "cover_choice":     (By.XPATH, "//div[@id='data-print-book-publisher-cover-choice-accordion']/div[2]/div/div/a/h5"),
+    "cover_upload":     (By.XPATH, "//input[@id='data-print-book-publisher-cover-file-upload-AjaxInput']"),
+    "cover_success":    (By.XPATH, "//div[@id='data-print-book-publisher-cover-file-upload-success']/div/i"),
+    "launch_preview":   (By.ID, "print-preview-noconfirm-announce"),
+    "approve_preview":  (By.XPATH, "//a[contains(text(),'Approve')]"),
+    "save_page2":       (By.ID, "save-and-continue-announce"),
+    "worldwide_rights": (By.XPATH, "//div[@id='data-print-book-worldwide-rights-accordion']/div/div/div/a/i"),
+    "price_us":         (By.XPATH, "//input[@name='data[print_book][amazon_channel][us][price_vat_exclusive]']"),
+    "save_publish":     (By.ID, "save-announce"),
+}
 
+# CSV column mapping (0-indexed)
+COL = {
+    "interior_path": 0,
+    "cover_path":    1,
+    "title":         2,
+    "subtitle":      3,
+    "first_name":    5,
+    "last_name":     7,
+    "description":   9,
+    "keyword_1":     10,
+    "keyword_2":     11,
+    "keyword_3":     12,
+    "keyword_4":     13,
+    "keyword_5":     14,
+    "keyword_6":     15,
+    "keyword_7":     16,
+    "price":         17,
+    "cat1":          18,
+    "cat2":          19,
+}
 
-
+WAIT_TIMEOUT = 30
 ui, _ = loadUiType('spiderkdp.ui')
 
-
 class MainApp(QMainWindow, ui):
-
     def __init__(self, parent=None):
         super(MainApp, self).__init__(parent)
-        QMainWindow.__init__(self)
         self.setupUi(self)
-        self.Handel_Buttons()
-        self.load_data_init()
-        
+        self._path_xl = None
+        self._driver = None
+        self._setup_buttons()
+        self._setup_combos()
+        self.launch_button.setEnabled(False)
+        self.is_running = False
+        self.data_df = None
 
-       
-
-    def handle_browser(self):
-        global path_xl
-        excel_file = QFileDialog.getOpenFileName(self, 'Open file', 'c:\\', "Excel files (*.xlsx)")
-        self.excel_path.setText(excel_file[0])
-        path_xl = excel_file[0]
-
-
-    ################# Generate Excel file with Header Forma  ######################
-    def GenerateExcelFormate(self):
-     data = []
-        #  Tables for Headears Data
-     df = pd.DataFrame({'Interior File Path': data,
-         'Cover File Path' : data,
-         'Title' : data,
-         'Subtitle' : data,
-         'Prefix' : data,
-         'First Name' : data,
-         'Middle Name' : data,
-         'Last Name' : data,
-         'Suffix' : data,
-         'Description':data,
-         'Keyword #1' : data,
-         'Keyword #2' : data,
-         'Keyword #3' : data,
-         'Keyword #4' : data,
-         'Keyword #5' : data,
-         'Keyword #6' : data,
-         'Keyword #7' : data,
-         'Price' : data,
-         'Category #1 (Optional)' : data,
-         'Category #2 (Optional)' : data,
-                   })
-
-      
-      #  Excel writer using XlsxWriter 
-     #writer = pd.ExcelWriter("SPIDER_KDP_V1_format.xlsx", engine='xlsxwriter')
-     desktop = os.path.join(os.path.join(os.environ['USERPROFILE']), r'Desktop\Forma_SpiderKdp_V1.xlsx')
-
-     #Header
-     print(desktop)
-     writer=pd.ExcelWriter(desktop,engine='xlsxwriter')
-     df.to_excel(writer, sheet_name='Sheet1', startrow=0, header=False) 
-     
-
-     #  worksheet objects.
-     workbook  = writer.book
-     worksheet = writer.sheets['Sheet1']
-
-     #  header format.
-     header_format = workbook.add_format({
-        'bold': False,
-        'text_wrap': True,
-        'valign': 'top',
-        'fg_color': '#D7E4BC',
-        'border': 1
-        })
-
-     #  headers with the defined format.
-     for col_num, value in enumerate(df.columns.values):
-         worksheet.write(0, col_num , value, header_format)
-    
-
-     #Save Data 
-     writer.save()
-
-     QMessageBox.information(self, "SpiderKDP 1.0", " The Excel fille is Generated ")
-  
-
-
-       
-
-        
-
-    def taps_loads(self):
-        
-         if (self.excel_path.text() == ""):
-             QMessageBox.information(self, "SpiderKDP 1.0", " Choose an Excel file first ")
-             return
-
-         EmptyCheck=0
-         isokay = True
-         nbr_tabs = self.number_tabs.value()
-         xl = openpyxl.load_workbook(path_xl)
-         sheet_obj = xl.active
-         max_row = sheet_obj.max_row
-         max_upload = self.max_upload.value()
-         if max_upload >=  max_row or max_row < nbr_tabs:
-             isokay=False
-             QMessageBox.information(self, "SpiderKDP 1.0", "There's something wrong with excel file !!, you need to check if numbers of liness in excel is larger than max upload and number of tabs or the excel fille is empty")               
-         elif max_upload <=  max_row and max_row > nbr_tabs:
-
-              ######## check empty line in excel  ##########
-             for i in range(1,19):
-                 for j in range(1,max_row):
-                     if sheet_obj.cell(row=j,column=i).value == None:
-                         isokay=True
-                         EmptyCheck=EmptyCheck + 1
-                          
-        #  if EmptyCheck > 0:
-        #      QMessageBox.information(self, "SpiderKDP 1.0", "some lines in excel fille is empty please fill the void") 
-                            
-         if isokay==True:
-            QMessageBox.information(self, "SpiderKDP 1.0", "You can LAUNCH NOW!") #### move to the next button 
-            self.launch_button.setEnabled(True)
-
-    def Login(self): 
-        shut_down = self.radio_yes.isChecked() and not self.radio_no.isChecked()
-        
-
-        ####################### Agent ######################
-        chrome_options = Options()
-        # ua = UserAgent()
-        # userAgent=ua.random
-        # chrome_options.add_argument(f'user-agent={userAgent}')
-        chrome_options.add_argument("user-data-dir=C:\\Users\\python\\AppData\\Local\\Google\\Chrome Beta\\User Data")
-        chrome_options.binary_location = "C:\\Program Files\\Google\\Chrome Beta\\Application\\chrome.exe"
-        driver = webdriver.Chrome(executable_path=ChromeDriverManager().install(),options=chrome_options)
-        nbr_tabs = self.number_tabs.value()
-        # except Exception as ex:
-        #     QMessageBox.information(self, "SpiderKDP 1.0", "" +str(ex)) 
-        #     sys.exit()
+        # Professional modern styling
+        self.setStyleSheet("""
+            /* Main window background */
+            QMainWindow {
+                background-color: #f5f7fa;
+            }
             
+            /* Input fields (ComboBox, SpinBox, LineEdit) */
+            QComboBox, QSpinBox, QLineEdit {
+                background-color: white;
+                color: #2c3e50;
+                border: 1px solid #dcdfe6;
+                border-radius: 4px;
+                padding: 4px;
+                min-height: 22px;
+            }
+            
+            QComboBox:hover, QSpinBox:hover, QLineEdit:hover {
+                border-color: #409eff;
+            }
+            
+            QComboBox:focus, QSpinBox:focus, QLineEdit:focus {
+                border-color: #5468FF;
+            }
 
+            /* Dropdown menu styling */
+            QComboBox QAbstractItemView {
+                background-color: white;
+                color: #2c3e50;
+                selection-background-color: #FF9F43; /* Vivid Orange for selected item */
+                selection-color: white;
+                border: 1px solid #dcdfe6;
+                outline: 0px;
+            }
+            
+            /* Buttons */
+            QPushButton {
+                background-color: #4c5d73;
+                color: white;
+                border-radius: 4px;
+                padding: 6px 12px;
+                font-weight: bold;
+            }
+            
+            QPushButton:hover {
+                background-color: #5d708a;
+            }
+            
+            QPushButton:pressed {
+                background-color: #3b4a5c;
+            }
+            
+            QPushButton:disabled {
+                background-color: #c0c4cc;
+            }
+        """)
 
+        # Label updates
+        self.label_21.setText("CSV Details :")
+        self.label_27.setText("CSV File :")
+        self.export_butn.setText("Export CSV")
+
+        # Remote debugging checkbox
+        self.use_existing_chrome = QCheckBox("Use Existing Chrome (Port 9222)", self)
+        self.use_existing_chrome.setToolTip("Start Chrome with: chrome.exe --remote-debugging-port=9222")
+        self.use_existing_chrome.setStyleSheet("color: #2c3e50; font-weight: bold; margin-left: 20px;")
+        # Insert into the CSV path row for maximum visibility
+        self.horizontalLayout_20.addWidget(self.use_existing_chrome)
+
+        # Side Log Panel
+        from PyQt5.QtWidgets import QTextEdit, QLabel
+        log_label = QLabel("Automation Logs", self)
+        log_label.setStyleSheet("color: white; font-weight: bold; margin-left: 10px; margin-top: 10px;")
+        self.verticalLayout_4.addWidget(log_label)
         
-        ###  Opening tabs in browser #####
-        for i in range(nbr_tabs):
-            driver.execute_script("window.open('about:blank','tab"+str(i)+"'"+");")
+        self.side_log = QTextEdit(self)
+        self.side_log.setReadOnly(True)
+        self.side_log.setPlaceholderText("Logs will appear here...")
+        self.side_log.setStyleSheet("""
+            background-color: #1e293b;
+            color: #e2e8f0;
+            font-family: 'Consolas', monospace;
+            font-size: 10px;
+            border: none;
+            padding: 5px;
+            margin: 5px;
+            border-radius: 4px;
+        """)
+        # Insert at the bottom of the left menu
+        self.verticalLayout_4.addWidget(self.side_log)
 
-        #####  filed and switcch between tabs  #########
-
-        for i in range(nbr_tabs):
-            driver.switch_to.window("tab"+str(i))
-            self.AutomatedPags(driver,i)
-            time.sleep(2)
-
-        ##### shutDown Computer   #####
-        
-        if shut_down==True:
-            os.system("shutdown /s /t 1")    
-        else:
-            sys.exit()
-
-  
-     
-
-
-    def AutomatedPags(self,web,i):
-        driver=web
-        try: 
-        #   if i==0:
-        #       wait=WebDriverWait(driver,20000)
-        #       driver.get(kdp_login_link)
-        #       driver.maximize_window()
-        #       wait.until(EC.element_to_be_clickable((By.XPATH,kdp_test))).click()
-        #   else:
-            driver.get(kdp_login_link1)
-        except Exception as ex:
-            QMessageBox.information(self, "SpiderKDP 1.0", "" +str(ex)) 
-            sys.exit()
-
-
-        
-
-      
-        ##########************** Start Code to Automate the pages ***********************###########
-        
-        wait=WebDriverWait(driver,20000)
-        wait.until(EC.element_to_be_clickable((By.XPATH,kdp_test_1))).click()
-        test_1=driver.find_element_by_xpath(kdp_test_1)
-        xl = openpyxl.load_workbook(path_xl)
-        sheet_obj = xl.active
-        test_1.send_keys(sheet_obj.cell(row=i+2,column=column_book_title).value )
-        subtitle=driver.find_element_by_xpath(kdp_subtitle)
-        subtitle.send_keys(sheet_obj.cell(row=i+2,column=column_book_subtitle).value)
-        time.sleep(3)
-        # prefix=driver.find_element_by_xpath(kdp_prefix)
-        # prefix.send_keys(sheet_obj.cell(row=i+2,column=column_auther).value)
-        first_name=driver.find_element_by_xpath(kdp_firstname)
-        first_name.send_keys(sheet_obj.cell(row=i+2,column=column_auther+1).value)
-        # middle_name=driver.find_element_by_xpath(kdp_Middle_name)
-        # middle_name.send_keys(sheet_obj.cell(row=i+2,column=column_auther+2).value)
-        last_name=driver.find_element_by_xpath(kdp_last_name)
-        last_name.send_keys(sheet_obj.cell(row=i+2,column=column_auther+3).value)
-        time.sleep(3)
-        # suffix=driver.find_element_by_xpath(kdp_suffix)
-        # suffix.send_keys(sheet_obj.cell(row=i+2,column=column_auther+4).value)
-        iframe = driver.find_element_by_xpath("//iframe[@class='cke_wysiwyg_frame cke_reset']")
-        driver.switch_to.frame(iframe)
-        description=driver.find_element_by_xpath(kdp_Description)
-        description.click()
-        description.send_keys(sheet_obj.cell(row=i+2,column=column_description).value)
-        driver.switch_to.default_content()
-        time.sleep(2)
-        publishing_right=driver.find_element_by_xpath(kdp_publish_right)
-        publishing_right.click()
-        time.sleep(2)
-        keyword_1=driver.find_element_by_xpath(kdp_keyword_1)
-        keyword_2=driver.find_element_by_xpath(kdp_keyword_2)
-        keyword_3=driver.find_element_by_xpath(kdp_keyword_3)
-        keyword_4=driver.find_element_by_xpath(kdp_keyword_4)
-        keyword_5=driver.find_element_by_xpath(kdp_keyword_5)
-        keyword_6=driver.find_element_by_xpath(kdp_keyword_6)
-        keyword_7=driver.find_element_by_xpath(kdp_keyword_7)
-        keyword_1.send_keys(sheet_obj.cell(row=i+2,column=column_keyword).value)
-        keyword_2.send_keys(sheet_obj.cell(row=i+2,column=column_keyword+1).value)
-        keyword_3.send_keys(sheet_obj.cell(row=i+2,column=column_keyword+2).value)
-        keyword_4.send_keys(sheet_obj.cell(row=i+2,column=column_keyword+3).value)
-        keyword_5.send_keys(sheet_obj.cell(row=i+2,column=column_keyword+4).value)
-        keyword_6.send_keys(sheet_obj.cell(row=i+2,column=column_keyword+5).value)
-        keyword_7.send_keys(sheet_obj.cell(row=i+2,column=column_keyword+6).value)
-        time.sleep(2)
-        ######################## Categories ############################
-        category_list=sheet_obj.cell(row=i+2,column=19).value
-        # scro_cat=driver.find_element_by_xpath("//button[contains(text(),'Choose categories')]")
-        # scro_cat.location_once_scrolled_into_view
-
-        X=category_list.split(" > ")
-        wait.until(EC.element_to_be_clickable((By.XPATH, "//button[contains(text(),'Choose categories')]"))).click()
-        time.sleep(2)
-        wait.until(EC.element_to_be_clickable((By.XPATH, "//a[text()="+"'"+ X[0] + "'"+"]"))).click()
-        wait.until(EC.element_to_be_clickable((By.XPATH, "//span[text()=" +"'"    +X[1]+  "'"+    "]//preceding-sibling::input"))).click()
-        time.sleep(2)
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_save_category))).click()
-        time.sleep(2)
-        driver.find_element_by_xpath("//*[@id='data-view-is-lcb']").click()
-        time.sleep(2)
-        ############################## End Categories ###################################
-        Adult_Ans=self.adult_content.currentText()
-        if Adult_Ans=="No":
-             wait.until(EC.element_to_be_clickable((By.XPATH, "//input[@name='data[print_book][is_adult_content]-radio']"))).click()
-        else:
-             wait.until(EC.element_to_be_clickable((By.XPATH, "(//input[@name='data[print_book][is_adult_content]-radio'])[2]"))).click()
-
-        time.sleep(2)
-        wait.until(EC.element_to_be_clickable((By.ID,"save-and-continue-announce"))).click()
-        ############################## End Page 1 ###################################
-        # wait.until(EC.element_to_be_clickable((By.XPATH, kdp_isbn))).click()
-        # time.sleep(3)
-        # wait.until(EC.element_to_be_clickable((By.XPATH, kdp_asign_isbn))).click()
-        # wait.until(EC.element_to_be_clickable((By.XPATH, kdp_succses_isbn))).click()
-        paperback_cover=self.paper_type.currentText()
-        if paperback_cover=='Cream' :
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_paperback_cream))).click()
-        else:
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_paperback_white))).click()
-
-        AnsBleed=self.bleed.currentText()
-        if AnsBleed=='Bleed':
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_bleed))).click()
-        else:
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_no_bleed))).click()
-
-        finish_cover=self.cover_finish.currentText()
-        if finish_cover=="Matte":
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_paperback_Matte))).click()
-        else:
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_paperback_Glossy))).click()
-        
-        driver.find_element_by_id("data-print-book-publisher-interior-file-upload-AjaxInput").send_keys(sheet_obj.cell(row=i+2,column=column_interior_path).value)
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_manuscript_succses))).click()
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_upload_cover_choice))).click()
-        driver.find_element_by_xpath(kdp_upload_cover_path).send_keys(sheet_obj.cell(row=i+2,column=column_cover_path).value)
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_cover_succses))).click()
-        # scro=driver.find_element_by_xpath(kdp_upload_cover_choice)
-        # scro.location_once_scrolled_into_view
-        # wait.until(EC.element_to_be_clickable((By.XPATH, kdp_cover_barcode))).click()
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_lunch_preview))).click()
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_approve_preview))).click()
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_save_two))).click()
-        wait.until(EC.element_to_be_clickable((By.XPATH, "//div[@id='data-print-book-worldwide-rights-accordion']/div/div/div/a/i"))).click()
-        driver.find_element_by_xpath(kdp_price).send_keys(sheet_obj.cell(row=2,column=column_price).value)
-        wait.until(EC.element_to_be_clickable((By.XPATH, kdp_price_world))).click()
-        AnsPublsh=self.publish.currentText()
-        if AnsPublsh=='No':
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_save_draft))).click()
-        else:
-            wait.until(EC.element_to_be_clickable((By.XPATH, kdp_save_draft))).click()
-
-             
-
-        
-
-  
-      
-
-    def load_data_init(self):
+    def _setup_combos(self):
         self.bleed.addItems(["Bleed", "No Bleed"])
         self.publish.addItems(["Publish", "Draft"])
         self.paper_type.addItems(["Cream", "White"])
         self.cover_finish.addItems(["Matte", "Glossy"])
         self.adult_content.addItems(["No", "Yes"])
 
+    def _setup_buttons(self):
+        self.browse_button.clicked.connect(self._browse_csv)
+        self.export_butn.clicked.connect(self._export_template)
+        self.check_button.clicked.connect(self._validate_csv)
+        self.launch_button.clicked.connect(self._launch_automation)
+        self.stop_button.clicked.connect(self._stop_automation)
 
-    def go_to_facebookgroup(self):
-        webbrowser.open('https://www.facebook.com/groups/345254530051292/', new=2)
-        
- 
+    def _log(self, msg: str):
+        self.statusBar().showMessage(msg)
+        if hasattr(self, 'side_log'):
+            from datetime import datetime
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            self.side_log.append(f"[{timestamp}] {msg}")
+            # Auto-scroll to bottom
+            self.side_log.verticalScrollBar().setValue(self.side_log.verticalScrollBar().maximum())
+        QApplication.processEvents()
 
-    def Handel_Buttons(self):
-        self.facebook_button.clicked.connect(self.go_to_facebookgroup)
-        self.browse_button.clicked.connect(self.handle_browser)
-        self.launch_button.clicked.connect(self.Login)
-        self.export_butn.clicked.connect(self.GenerateExcelFormate)
-        self.check_button.clicked.connect(self. taps_loads)
-        
-        
+    def _browse_csv(self):
+        path, _ = QFileDialog.getOpenFileName(self, 'Open CSV file', os.path.expanduser('~'), "CSV files (*.csv)")
+        if path:
+            self.excel_path.setText(path)
+            self._path_xl = path
+            self.launch_button.setEnabled(False)
+
+    def _export_template(self):
+        desktop = os.path.join(os.path.expanduser('~'), 'Desktop', 'KDP_Template_2026.csv')
+        try:
+            columns = [
+                'Interior File Path', 'Cover File Path', 'Title', 'Subtitle',
+                'Prefix', 'First Name', 'Middle Name', 'Last Name', 'Suffix',
+                'Description', 'Keyword 1', 'Keyword 2', 'Keyword 3', 'Keyword 4',
+                'Keyword 5', 'Keyword 6', 'Keyword 7', 'Price ($)', 'Category 1', 'Category 2'
+            ]
+            example = [[
+                r'C:\books\interior.pdf', r'C:\books\cover.pdf', 'My Amazing Book', 'A Hierarchical Adventure',
+                '', 'John', '', 'Doe', '', 'This book uses the new 2024 category system!',
+                'manga', 'comics', 'action', 'adventure', 'graphic', 'novel', 'shonen', '9.99', 
+                'Comics & Graphic Novels > Manga > Action & Adventure Manga', 
+                'Comics & Graphic Novels > Graphic Novels > Action & Adventure'
+            ]]
+            df = pd.DataFrame(example, columns=columns)
+            df.to_csv(desktop, index=False, encoding='utf-8-sig')
+            QMessageBox.information(self, "Success", f"CSV template created:\n{desktop}")
+        except Exception as e:
+            QMessageBox.critical(self, "Error", str(e))
+
+    def _validate_csv(self):
+        if not self._path_xl:
+            QMessageBox.warning(self, "Warning", "Select CSV file.")
+            return
+        try:
+            df = pd.read_csv(self._path_xl)
+            if df.empty:
+                QMessageBox.warning(self, "Empty", "CSV is empty.")
+                return
+            
+            rows_to_check = min(len(df), self.number_tabs.value())
+            missing = []
+            for idx in range(rows_to_check):
+                row = df.iloc[idx]
+                if pd.isna(row.iloc[COL['title']]) or not str(row.iloc[COL['title']]).strip():
+                    missing.append(f"Row {idx+1}: Missing Title")
+            
+            if missing:
+                QMessageBox.warning(self, "Missing", "\n".join(missing))
+                return
+
+            self.data_df = df
+            self.launch_button.setEnabled(True)
+            QMessageBox.information(self, "Success", "CSV Validated!")
+        except Exception as e:
+            QMessageBox.critical(self, "Error", str(e))
+
+    def _stop_automation(self):
+        self.is_running = False
+        self._log("Stopping automation...")
+
+    def _launch_automation(self):
+        if self._driver:
+            try: self._driver.quit()
+            except: pass
+
+        self.is_running = True
+        self.launch_button.setEnabled(False)
+        self.stop_button.setEnabled(True)
+
+        try:
+            options = Options()
+            options.add_argument("--no-sandbox")
+            options.add_argument("--disable-dev-shm-usage")
+            
+            if self.use_existing_chrome.isChecked():
+                # Verify if port 9222 is open
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                    if s.connect_ex(('127.0.0.1', 9222)) != 0:
+                        QMessageBox.critical(self, "Chrome Not Found", 
+                            "Could not find an open Chrome window on port 9222.\n\n"
+                            "Please close Chrome and run this in CMD:\n"
+                            'chrome.exe --remote-debugging-port=9222 --user-data-dir="C:\\ChromeProfile"')
+                        return
+
+                self._log("Connecting to existing Chrome on port 9222...")
+                options.add_experimental_option("debuggerAddress", "127.0.0.1:9222")
+            
+            # Selenium 4.10+ automatically handles driver management for new instances
+            self._driver = webdriver.Chrome(options=options)
+            wait = WebDriverWait(self._driver, WAIT_TIMEOUT)
+
+            nbr_tabs = self.number_tabs.value()
+            processed = 0
+
+            for idx in range(len(self.data_df)):
+                if not self.is_running or processed >= nbr_tabs:
+                    break
+                
+                row = self.data_df.iloc[idx]
+                self._log(f"Uploading book {idx+1}/{nbr_tabs}: {row.iloc[COL['title']]}")
+                
+                self._driver.get(KDP_NEW_PAPERBACK_URL)
+                
+                # --- Page 1: Details ---
+                wait.until(EC.presence_of_element_located(KDP["title"])).send_keys(str(row.iloc[COL['title']]))
+                if not pd.isna(row.iloc[COL['subtitle']]):
+                    self._driver.find_element(*KDP["subtitle"]).send_keys(str(row.iloc[COL['subtitle']]))
+                
+                self._driver.find_element(*KDP["first_name"]).send_keys(str(row.iloc[COL['first_name']]))
+                self._driver.find_element(*KDP["last_name"]).send_keys(str(row.iloc[COL['last_name']]))
+                
+                # Description (iFrame)
+                wait.until(EC.frame_to_be_available_and_switch_to_it(KDP["description_frame"]))
+                self._driver.find_element(*KDP["description_body"]).send_keys(str(row.iloc[COL['description']]))
+                self._driver.switch_to.default_content()
+                
+                self._driver.find_element(*KDP["publish_right"]).click()
+                
+                # Keywords
+                for i in range(7):
+                    key = f"keyword_{i}"
+                    col_key = f"keyword_{i+1}"
+                    if not pd.isna(row.iloc[COL[col_key]]):
+                        self._driver.find_element(*KDP[key]).send_keys(str(row.iloc[COL[col_key]]))
+
+                # Categories
+                cat1 = str(row.iloc[COL['cat1']]).strip()
+                if cat1 and cat1.lower() != 'nan':
+                    self._select_categories(cat1, str(row.iloc[COL['cat2']]))
+
+                # Adult content
+                if self.adult_content.currentText() == "No":
+                    self._driver.find_element(*KDP["adult_no"]).click()
+                else:
+                    self._driver.find_element(*KDP["adult_yes"]).click()
+
+                # Save & Continue
+                self._driver.find_element(*KDP["save_page1"]).click()
+                
+                processed += 1
+                self._log(f"Book {processed} Page 1 Complete.")
+                time.sleep(2)
+
+            self._log("Automation Finished.")
+            QMessageBox.information(self, "Finished", f"Processed {processed} books successfully.")
+
+        except Exception as e:
+            self._log(f"Automation Error: {str(e)}")
+            QMessageBox.critical(self, "Error", f"An error occurred during automation:\n{str(e)}")
+        finally:
+            self.is_running = False
+            self.launch_button.setEnabled(True)
+            self.stop_button.setEnabled(False)
+
+    def _select_categories(self, cat1, cat2):
+        try:
+            self._log("Process: Categories Modal")
+            btn = WebDriverWait(self._driver, 15).until(EC.element_to_be_clickable(KDP["choose_categories"]))
+            self._driver.execute_script("arguments[0].scrollIntoView(true);", btn)
+            time.sleep(1)
+            btn.click()
+            time.sleep(4) 
+
+            def handle_hierarchy(full_path):
+                if not full_path or full_path.lower() == 'nan': return
+                
+                # Split path: "Category > Subcategory > Placement"
+                parts = [p.strip() for p in full_path.replace(' > ', '>').replace(' / ', '>').split('>')]
+                self._log(f"Mapping: {' -> '.join(parts)}")
+                
+                modal = self._driver.find_elements(By.CSS_SELECTOR, ".a-modal")
+                root = modal[0] if modal else self._driver
+                
+                for i, part in enumerate(parts):
+                    # 1. Look for Dropdowns (Category/Subcategory)
+                    dropdowns = root.find_elements(By.XPATH, ".//select[contains(@class, 'a-native-dropdown')]")
+                    found_dd = False
+                    for dd in dropdowns:
+                        if not dd.is_displayed(): continue
+                        from selenium.webdriver.support.ui import Select
+                        s = Select(dd)
+                        # Check if any option matches current part
+                        for opt in s.options:
+                            if part.lower() in opt.text.lower():
+                                self._log(f"Match Level {i+1}: '{opt.text}'")
+                                s.select_by_visible_text(opt.text)
+                                time.sleep(3) # Wait for UI to update
+                                found_dd = True
+                                break
+                        if found_dd: break
+                    
+                    if found_dd: continue
+
+                    # 2. Look for Checkboxes (Placements)
+                    checkboxes = root.find_elements(By.XPATH, f".//span[contains(text(), '{part}')]/preceding-sibling::input[@type='checkbox']")
+                    if not checkboxes: # Try text itself if it's the label
+                        checkboxes = root.find_elements(By.XPATH, f".//label[contains(., '{part}')]//input[@type='checkbox']")
+                    
+                    if checkboxes:
+                        for cb in checkboxes:
+                            if not cb.is_selected() and cb.is_displayed():
+                                self._log(f"Checking placement: '{part}'")
+                                self._driver.execute_script("arguments[0].click();", cb)
+                                time.sleep(1)
+                                return True
+                
+                return False
+
+            # Process Category 1 and Category 2 from CSV
+            handle_hierarchy(cat1)
+            handle_hierarchy(cat2)
+
+            time.sleep(2)
+            save_btns = self._driver.find_elements(By.XPATH, "//button[contains(text(),'Save categories')]")
+            if save_btns:
+                self._log("Action: Saving Categories")
+                self._driver.execute_script("arguments[0].scrollIntoView(true);", save_btns[0])
+                save_btns[0].click()
+                time.sleep(3)
+            else:
+                self._log("FAIL: Save button hidden")
+        except Exception as e:
+            self._log(f"Categorization Error: {str(e)}")
 
 def main():
     app = QApplication(sys.argv)
     window = MainApp()
     window.show()
-    app.exec_()
-
-
-if __name__ == '__main__':
+    sys.exit(app.exec_())
+if __name__ == "__main__":
     main()
-
-
-

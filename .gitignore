@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Project specific transients
+chromedriver.exe
+*.data
+*.pkl
+chrome-data/
+Screenshot/
+live_modal_dump.html
+temp.data
+cookies.data
+cookies.pkl
+
+# Large assets
+*.psd
+*.ai
